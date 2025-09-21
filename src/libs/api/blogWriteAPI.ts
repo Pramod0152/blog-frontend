@@ -7,13 +7,58 @@ import type { Post, CreatePostData, UpdatePostData } from "@/types/post";
  * Bearer tokens are automatically included via the API client interceptors
  */
 export class BlogWriteAPI {
+  // Map backend post shape (snake_case, stringified tags, numeric id) to frontend Post type
+  private static normalizePost(raw: any): Post {
+    const parseTags = (t: unknown): string[] => {
+      if (Array.isArray(t)) return t as string[];
+      if (typeof t === "string") {
+        try {
+          const parsed = JSON.parse(t);
+          return Array.isArray(parsed) ? (parsed as string[]) : [t];
+        } catch {
+          return t
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+        }
+      }
+      return [];
+    };
+
+    const statusRaw = (raw.status ?? "draft") as string;
+    const status = statusRaw.toLowerCase() as Post["status"];
+
+    return {
+      id: String(raw.id ?? ""),
+      title: String(raw.title ?? ""),
+      slug: String(raw.slug ?? ""),
+      cover_image: raw.cover_image ?? undefined,
+      summary: String(raw.summary ?? ""),
+      html: String(raw.html ?? ""),
+      content: String(raw.html ?? ""),
+      tags: parseTags(raw.tags),
+      status,
+      author: {
+        id: String(raw.author?.id ?? ""),
+        first_name: String(raw.author?.first_name ?? ""),
+        last_name: String(raw.author?.last_name ?? ""),
+        username: String(raw.author?.username ?? ""),
+        avatar: raw.author?.avatar ?? undefined,
+      },
+      createdAt: String(raw.created_at ?? raw.createdAt ?? ""),
+      updatedAt: String(raw.updated_at ?? raw.updatedAt ?? ""),
+      publishedAt: raw.published_at ?? raw.publishedAt ?? undefined,
+    };
+  }
   /**
    * Create new blog post (requires authentication)
    * Bearer token automatically included in headers
    */
   static async createBlog(postData: CreatePostData): Promise<Post> {
-    const response = await apiClient.post<Post>("/blog", postData);
-    return response.data;
+    const response = await apiClient.post("/blog", postData);
+    const outer = response.data as any;
+    const payload = (outer?.data ?? outer) as any;
+    return BlogWriteAPI.normalizePost(payload);
   }
 
   /**
@@ -21,8 +66,10 @@ export class BlogWriteAPI {
    * Bearer token automatically included in headers
    */
   static async updateBlog(id: string, postData: UpdatePostData): Promise<Post> {
-    const response = await apiClient.patch<Post>(`/blog/${id}`, postData);
-    return response.data;
+    const response = await apiClient.patch(`/blog/${id}`, postData);
+    const outer = response.data as any;
+    const payload = (outer?.data ?? outer) as any;
+    return BlogWriteAPI.normalizePost(payload);
   }
 
   /**
@@ -49,7 +96,19 @@ export class BlogWriteAPI {
     const response = await apiClient.get("/blog/user", {
       params: { page, limit },
     });
-    return response.data;
+    const outer = response.data as any;
+    const data = (outer?.data ?? outer) as any;
+    const rows = data?.rows ?? data?.posts ?? [];
+    const total = data?.count ?? data?.total ?? rows.length;
+    const normalized = Array.isArray(rows)
+      ? (rows as any[]).map(BlogWriteAPI.normalizePost)
+      : [];
+    return {
+      posts: normalized,
+      total,
+      page: data?.page ?? page,
+      totalPages: data?.totalPages ?? (limit ? Math.ceil(total / limit) : 1),
+    };
   }
 
   /**

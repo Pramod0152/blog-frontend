@@ -28,6 +28,12 @@ const DashboardProfilePage = lazy(
 const DashboardSettingsPage = lazy(
   () => import("@/pages/Dashboard/DashboardSettingsPage")
 );
+const DashboardPostCreatePage = lazy(
+  () => import("@/pages/Dashboard/DashboardPostCreatePage")
+);
+const DashboardPostEditPage = lazy(
+  () => import("@/pages/Dashboard/DashboardPostEditPage")
+);
 const APIDemo = lazy(() => import("@/components/demo/APIDemo"));
 
 // Wrapper for lazy components
@@ -128,6 +134,22 @@ export const router = createBrowserRouter([
         element: (
           <LazyWrapper>
             <DashboardPostsPage />
+          </LazyWrapper>
+        ),
+      },
+      {
+        path: "posts/new",
+        element: (
+          <LazyWrapper>
+            <DashboardPostCreatePage />
+          </LazyWrapper>
+        ),
+      },
+      {
+        path: "posts/edit/:id",
+        element: (
+          <LazyWrapper>
+            <DashboardPostEditPage />
           </LazyWrapper>
         ),
       },
